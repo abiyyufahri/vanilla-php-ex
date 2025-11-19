@@ -2,14 +2,28 @@
 // Set header untuk JSON response
 header('Content-Type: application/json; charset=utf-8');
 
-session_start();
+// File untuk menyimpan data
+$dataFile = 'data.json';
 
-if (!isset($_SESSION['mahasiswa'])) {
-    $_SESSION['mahasiswa'] = [
-        ['id' => 1, 'nim' => '123456', 'nama' => 'John Doe', 'jurusan' => 'Informatika'],
-        ['id' => 2, 'nim' => '789012', 'nama' => 'Jane Smith', 'jurusan' => 'Sistem Informasi'],
-        ['id' => 3, 'nim' => '345678', 'nama' => 'Bob Wilson', 'jurusan' => 'Teknik Komputer']
-    ];
+// Fungsi untuk membaca data dari JSON
+function readData($dataFile) {
+    if (!file_exists($dataFile)) {
+        // Buat file dengan data awal jika belum ada
+        $initialData = [
+            ['id' => 1, 'nim' => '123456', 'nama' => 'John Doe', 'jurusan' => 'Informatika'],
+            ['id' => 2, 'nim' => '789012', 'nama' => 'Jane Smith', 'jurusan' => 'Sistem Informasi'],
+            ['id' => 3, 'nim' => '345678', 'nama' => 'Bob Wilson', 'jurusan' => 'Teknik Komputer']
+        ];
+        writeData($dataFile, $initialData);
+        return $initialData;
+    }
+    $json = file_get_contents($dataFile);
+    return json_decode($json, true) ?: [];
+}
+
+// Fungsi untuk menulis data ke JSON
+function writeData($dataFile, $data) {
+    file_put_contents($dataFile, json_encode($data, JSON_PRETTY_PRINT));
 }
 
 // Sanitasi input
@@ -23,7 +37,7 @@ $action = isset($_GET['action']) ? $_GET['action'] : (isset($_POST['action']) ? 
 switch ($action) {
     case 'read':
         // READ - Membaca semua data atau data berdasarkan ID
-        $data = $_SESSION['mahasiswa'];
+        $data = readData($dataFile);
         
         if (isset($_GET['id'])) {
             $id = intval($_GET['id']);
@@ -52,14 +66,16 @@ switch ($action) {
             exit;
         }
         
+        $data = readData($dataFile);
+        
         // Generate ID baru
         $newId = 1;
-        if (!empty($_SESSION['mahasiswa'])) {
-            $maxId = max(array_column($_SESSION['mahasiswa'], 'id'));
+        if (!empty($data)) {
+            $maxId = max(array_column($data, 'id'));
             $newId = $maxId + 1;
         }
         
-        // Tambah data baru ke array session
+        // Tambah data baru
         $newData = [
             'id' => $newId,
             'nim' => $nim,
@@ -67,7 +83,8 @@ switch ($action) {
             'jurusan' => $jurusan
         ];
         
-        $_SESSION['mahasiswa'][] = $newData;
+        $data[] = $newData;
+        writeData($dataFile, $data);
         
         echo json_encode(['success' => true, 'message' => 'Data berhasil ditambahkan!']);
         break;
@@ -89,11 +106,12 @@ switch ($action) {
             exit;
         }
         
+        $data = readData($dataFile);
         $found = false;
         
-        foreach ($_SESSION['mahasiswa'] as $key => $item) {
+        foreach ($data as $key => $item) {
             if ($item['id'] == $id) {
-                $_SESSION['mahasiswa'][$key] = [
+                $data[$key] = [
                     'id' => $id,
                     'nim' => $nim,
                     'nama' => $nama,
@@ -105,6 +123,7 @@ switch ($action) {
         }
         
         if ($found) {
+            writeData($dataFile, $data);
             echo json_encode(['success' => true, 'message' => 'Data berhasil diupdate!']);
         } else {
             echo json_encode(['success' => false, 'message' => 'Data tidak ditemukan!']);
@@ -125,13 +144,13 @@ switch ($action) {
             exit;
         }
         
-        $originalCount = count($_SESSION['mahasiswa']);
-        $_SESSION['mahasiswa'] = array_filter($_SESSION['mahasiswa'], function($item) use ($id) {
+        $data = readData($dataFile);
+        $newData = array_filter($data, function($item) use ($id) {
             return $item['id'] != $id;
         });
-        $_SESSION['mahasiswa'] = array_values($_SESSION['mahasiswa']);
         
-        if (count($_SESSION['mahasiswa']) < $originalCount) {
+        if (count($newData) < count($data)) {
+            writeData($dataFile, array_values($newData));
             echo json_encode(['success' => true, 'message' => 'Data berhasil dihapus!']);
         } else {
             echo json_encode(['success' => false, 'message' => 'Data tidak ditemukan!']);
