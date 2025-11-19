@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRUD AJAX dan PHP</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
+    <style>
+        body {
+            min-height: 100vh;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .main-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 1200px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .action-btn {
+            min-width: 70px;
+        }
+
+        #message {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <h1>📋 Aplikasi CRUD dengan AJAX dan PHP</h1>
+        
+        <!-- Alert Message -->
+        <div id="message" class="alert" role="alert"></div>
+
+        <!-- Form untuk Create/Update -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0" id="formTitle">Tambah Data Mahasiswa</h5>
+            </div>
+            <div class="card-body">
+                <form id="mahasiswaForm">
+                    <input type="hidden" id="id" value="">
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="nim" class="form-label">NIM</label>
+                            <input type="text" class="form-control" id="nim" placeholder="Contoh: 123456" required>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="nama" class="form-label">Nama</label>
+                            <input type="text" class="form-control" id="nama" placeholder="Contoh: John Doe" required>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="jurusan" class="form-label">Jurusan</label>
+                            <input type="text" class="form-control" id="jurusan" placeholder="Contoh: Informatika" required>
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            <span id="btnText">Simpan</span>
+                        </button>
+                        <button type="button" class="btn btn-secondary" id="cancelBtn" style="display:none;" onclick="resetForm()">Batal</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Tabel Data -->
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">Data Mahasiswa</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>No</th>
+                                <th>NIM</th>
+                                <th>Nama</th>
+                                <th>Jurusan</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dataTable">
+                            <tr>
+                                <td colspan="5" class="text-center">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM" crossorigin="anonymous"></script>
+
+    <script>
+        // Load data saat halaman pertama kali dibuka
+        document.addEventListener('DOMContentLoaded', function() {
+            loadData();
+        });
+
+        // Function untuk menampilkan pesan
+        function showMessage(message, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.className = `alert alert-${type}`;
+            messageDiv.textContent = message;
+            messageDiv.style.display = 'block';
+            
+            setTimeout(() => {
+                messageDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        // Function untuk load data (READ)
+        function loadData() {
+            const xhr = new XMLHttpRequest();
+            xhr.open('GET', 'server.php?action=read', true);
+            
+            xhr.onload = function() {
+                if (xhr.status === 200) {
+                    const data = JSON.parse(xhr.responseText);
+                    displayData(data);
+                }
+            };
+            
+            xhr.send();
+        }
+
+        // Function untuk menampilkan data ke tabel
+        function displayData(data) {
+            const tableBody = document.getElementById('dataTable');
+            
+            if (data.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="5" class="text-center">Tidak ada data</td></tr>';
+                return;
+            }
+            
+            let html = '';
+            data.forEach((item, index) => {
+                html += `
+                    <tr>
+                        <td>${index + 1}</td>
+                        <td>${item.nim}</td>
+                        <td>${item.nama}</td>
+                        <td>${item.jurusan}</td>
+                        <td>
+                            <button class="btn btn-sm btn-warning action-btn" onclick="editData(${item.id})">Edit</button>
+                            <button class="btn btn-sm btn-danger action-btn" onclick="deleteData(${item.id})">Hapus</button>
+                        </td>
+                    </tr>
+                `;
+            });
+            
+            tableBody.innerHTML = html;
+        }
+
+        // Handle form submit untuk CREATE atau UPDATE
+        document.getElementById('mahasiswaForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('id').value;
+            const nim = document.getElementById('nim').value;
+            const nama = document.getElementById('nama').value;
+            const jurusan = document.getElementById('jurusan').value;
+            
+            const xhr = new XMLHttpRequest();
+            const action = id ? 'update' : 'create';
+            
+            xhr.open('POST', 'server.php', true);
+            xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+            
+            xhr.onload = function() {
+                if (xhr.status === 200) {
+                    const response = JSON.parse(xhr.responseText);
+                    
+                    if (response.success) {
+                        showMessage(response.message, 'success');
+                        resetForm();
+                        loadData();
+                    } else {
+                        showMessage(response.message, 'danger');
+                    }
+                }
+            };
+            
+            const data = `action=${action}&id=${id}&nim=${encodeURIComponent(nim)}&nama=${encodeURIComponent(nama)}&jurusan=${encodeURIComponent(jurusan)}`;
+            xhr.send(data);
+        });
+
+        // Function untuk edit data
+        function editData(id) {
+            const xhr = new XMLHttpRequest();
+            xhr.open('GET', `server.php?action=read&id=${id}`, true);
+            
+            xhr.onload = function() {
+                if (xhr.status === 200) {
+                    const data = JSON.parse(xhr.responseText);
+                    
+                    if (data.length > 0) {
+                        const item = data[0];
+                        document.getElementById('id').value = item.id;
+                        document.getElementById('nim').value = item.nim;
+                        document.getElementById('nama').value = item.nama;
+                        document.getElementById('jurusan').value = item.jurusan;
+                        
+                        document.getElementById('formTitle').textContent = 'Edit Data Mahasiswa';
+                        document.getElementById('btnText').textContent = 'Update';
+                        document.getElementById('cancelBtn').style.display = 'inline-block';
+                        
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                }
+            };
+            
+            xhr.send();
+        }
+
+        // Function untuk delete data
+        function deleteData(id) {
+            if (!confirm('Apakah Anda yakin ingin menghapus data ini?')) {
+                return;
+            }
+            
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', 'server.php', true);
+            xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+            
+            xhr.onload = function() {
+                if (xhr.status === 200) {
+                    const response = JSON.parse(xhr.responseText);
+                    
+                    if (response.success) {
+                        showMessage(response.message, 'success');
+                        loadData();
+                    } else {
+                        showMessage(response.message, 'danger');
+                    }
+                }
+            };
+            
+            xhr.send(`action=delete&id=${id}`);
+        }
+
+        // Function untuk reset form
+        function resetForm() {
+            document.getElementById('mahasiswaForm').reset();
+            document.getElementById('id').value = '';
+            document.getElementById('formTitle').textContent = 'Tambah Data Mahasiswa';
+            document.getElementById('btnText').textContent = 'Simpan';
+            document.getElementById('cancelBtn').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
